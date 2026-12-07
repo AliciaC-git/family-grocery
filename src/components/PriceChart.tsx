@@ -3,7 +3,7 @@ import { fmtDate } from '../lib'
 type P = { date: string; price: number }
 
 export default function PriceChart({ points }: { points: P[] }) {
-  if (points.length === 0) return <p className="muted">还没有价格记录</p>
+  if (points.length === 0) return <p className="muted">No price history available.</p>
   const W = 320, H = 160, pad = { l: 40, r: 12, t: 12, b: 24 }
   const prices = points.map(p => p.price)
   let min = Math.min(...prices), max = Math.max(...prices)

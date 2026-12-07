@@ -33,15 +33,15 @@ function Row({ item, date, onSaved }: { item: TripItem; date: string; onSaved: (
       <div className="rowfull" onClick={() => setOpen(!open)}>
         <div className="grow">
           <strong>{item.name}</strong>
-          <div className="muted small">数量: {item.quantity || '—'}</div>
+          <div className="muted small">Quantity: {item.quantity || '—'}</div>
         </div>
-        <span className={item.price == null ? 'warn' : ''}>{item.price == null ? '点击填价格' : money(item.price)}</span>
+        <span className={item.price == null ? 'warn' : ''}>{item.price == null ? 'Click to fill price' : money(item.price)}</span>
       </div>
       {open && (
         <form className="row" onSubmit={save}>
-          <input type="number" step="0.01" min="0" placeholder="价格 (RM)" value={price} onChange={e => setPrice(e.target.value)} autoFocus />
-          <input placeholder="数量" value={qty} onChange={e => setQty(e.target.value)} />
-          <button>保存</button>
+          <input type="number" step="0.01" min="0" placeholder="Price (RM)" value={price} onChange={e => setPrice(e.target.value)} autoFocus />
+          <input placeholder="Quantity" value={qty} onChange={e => setQty(e.target.value)} />
+          <button>Save</button>
         </form>
       )}
     </li>
@@ -67,18 +67,18 @@ export default function HistoryDetail() {
     nav('/history')
   }
 
-  if (!trip) return <p className="center muted">加载中…</p>
+  if (!trip) return <p className="center muted">Loading…</p>
   const total = items.reduce((s, i) => s + (i.price ?? 0), 0)
 
   return (
     <>
-      <Link to="/history">‹ 返回</Link>
+      <Link to="/history">‹ Back</Link>
       <h2>{fmtDate(trip.trip_date)}</h2>
-      <p className="muted">合计 {money(total)}（点击商品填写价格）</p>
+      <p className="muted">Total: {money(total)} (Click items to fill prices)</p>
       <ul className="list">
         {items.map(it => <Row key={it.id + it.price + it.quantity} item={it} date={trip.trip_date} onSaved={load} />)}
       </ul>
-      <button className="ghost danger" onClick={removeTrip}>删除这次记录</button>
+      <button className="ghost danger" onClick={removeTrip}>Delete this record</button>
     </>
   )
 }

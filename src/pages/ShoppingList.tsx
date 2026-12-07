@@ -14,18 +14,18 @@ function ItemForm({ initial, onSave, onCancel }: {
   const set = (k: keyof Draft) => (e: React.ChangeEvent<any>) => setD({ ...d, [k]: e.target.value })
   return (
     <form className="card" onSubmit={async e => { e.preventDefault(); await onSave(d); if (!onCancel) setD(empty) }}>
-      <input placeholder="商品名称" value={d.name} onChange={set('name')} required />
+      <input placeholder="Product Name" value={d.name} onChange={set('name')} required />
       <div className="row">
-        <input placeholder="数量" value={d.quantity} onChange={set('quantity')} />
+        <input placeholder="Quantity" value={d.quantity} onChange={set('quantity')} />
         <select value={d.category} onChange={set('category')}>
-          <option value="">分类</option>
+          <option value="">Category</option>
           {CATEGORIES.map(c => <option key={c}>{c}</option>)}
         </select>
       </div>
-      <input placeholder="备注" value={d.notes} onChange={set('notes')} />
+      <input placeholder="Notes" value={d.notes} onChange={set('notes')} />
       <div className="row">
-        <button>{onCancel ? '保存' : '添加'}</button>
-        {onCancel && <button type="button" className="ghost" onClick={onCancel}>取消</button>}
+        <button>{onCancel ? 'Save' : 'Add'}</button>
+        {onCancel && <button type="button" className="ghost" onClick={onCancel}>Cancel</button>}
       </div>
     </form>
   )
@@ -62,13 +62,13 @@ export default function ShoppingList({ me }: { me: string }) {
     await supabase.from('shopping_items').update({ checked: !it.checked }).eq('id', it.id)
   }
   async function remove(id: string) {
-    if (confirm('删除这个商品？')) await supabase.from('shopping_items').delete().eq('id', id)
+    if (confirm('Delete this product?')) await supabase.from('shopping_items').delete().eq('id', id)
   }
 
   async function moveToHistory() {
     const checked = items.filter(i => i.checked)
     if (!checked.length) return
-    const date = prompt(`把 ${checked.length} 件已购商品移到购物记录。\n购物日期（YYYY-MM-DD）：`, today())
+    const date = prompt(`Move ${checked.length} purchased items to shopping history.\nShopping date (YYYY-MM-DD): `, today())
     if (!date) return
     const { data: trip, error } = await supabase.from('trips').insert({ trip_date: date }).select('id').single()
     if (error) return alert(error.message)
@@ -91,9 +91,9 @@ export default function ShoppingList({ me }: { me: string }) {
       <ItemForm initial={empty} onSave={add} />
       <Filters cat={cat} setCat={setCat} q={q} setQ={setQ} />
       {checkedCount > 0 && (
-        <button className="full" onClick={moveToHistory}>✅ 把已勾选的 {checkedCount} 件移到购物记录</button>
+        <button className="full" onClick={moveToHistory}>✅ Move checked items to shopping history</button>
       )}
-      {shown.length === 0 && <p className="muted center">清单是空的</p>}
+      {shown.length === 0 && <p className="muted center">The list is empty</p>}
       <ul className="list">
         {shown.map(it => editing === it.id ? (
           <li key={it.id}>
@@ -109,8 +109,8 @@ export default function ShoppingList({ me }: { me: string }) {
               {it.notes && <div className="muted">{it.notes}</div>}
               <div className="muted small">{it.added_by} · {fmtDate(it.created_at)}</div>
             </div>
-            <button className="ghost" onClick={() => setEditing(it.id)}>编辑</button>
-            <button className="ghost danger" onClick={() => remove(it.id)}>删除</button>
+            <button className="ghost" onClick={() => setEditing(it.id)}>Edit</button>
+            <button className="ghost danger" onClick={() => remove(it.id)}>Delete</button>
           </li>
         ))}
       </ul>

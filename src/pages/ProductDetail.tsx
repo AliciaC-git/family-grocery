@@ -22,12 +22,12 @@ export default function ProductDetail() {
   useEffect(() => { load() }, [load])
 
   async function remove() {
-    if (!confirm('删除这个商品及其价格记录？')) return
+    if (!confirm('Delete this product and its price history?')) return
     await supabase.from('products').delete().eq('id', id)
     nav('/products')
   }
 
-  if (!product) return <p className="center muted">加载中…</p>
+  if (!product) return <p className="center muted">Loading…</p>
 
   const latest = history[history.length - 1]
   const maxP = history.length ? history.reduce((a, b) => (b.price > a.price ? b : a)) : null
@@ -40,7 +40,7 @@ export default function ProductDetail() {
 
   return (
     <>
-      <Link to="/products">‹ 返回</Link>
+      <Link to="/products">‹ Back</Link>
       <div className="card">
         {img && <img src={img} className="hero" alt="" />}
         <h2>{product.name}</h2>
@@ -48,24 +48,24 @@ export default function ProductDetail() {
         <div className="price big">{money(latest?.price)} <span className="muted small">/ {latest?.quantity ?? product.quantity ?? '—'}</span></div>
         {product.notes && <p>{product.notes}</p>}
         <div className="row">
-          <button onClick={() => setEditing(true)}>编辑</button>
-          <button className="ghost danger" onClick={remove}>删除</button>
+          <button onClick={() => setEditing(true)}>Edit</button>
+          <button className="ghost danger" onClick={remove}>Delete</button>
         </div>
       </div>
 
       <div className="card">
-        <h3>价格走势</h3>
+        <h3>Price History</h3>
         <PriceChart points={history.map(h => ({ date: h.recorded_at, price: Number(h.price) }))} />
         {maxP && minP && (
           <div className="row">
-            <div className="stat"><span className="muted small">最高价</span><strong>{money(maxP.price)}</strong><span className="muted small">{fmtDate(maxP.recorded_at)}</span></div>
-            <div className="stat"><span className="muted small">最低价</span><strong>{money(minP.price)}</strong><span className="muted small">{fmtDate(minP.recorded_at)}</span></div>
+            <div className="stat"><span className="muted small">Highest Price</span><strong>{money(maxP.price)}</strong><span className="muted small">{fmtDate(maxP.recorded_at)}</span></div>
+            <div className="stat"><span className="muted small">Lowest Price</span><strong>{money(minP.price)}</strong><span className="muted small">{fmtDate(minP.recorded_at)}</span></div>
           </div>
         )}
         <ul className="list">
           {[...history].reverse().map(h => (
             <li key={h.id}>
-              <div className="grow">{fmtDate(h.recorded_at)} <span className="tag">{h.source === 'purchase' ? '购买' : '手动'}</span></div>
+              <div className="grow">{fmtDate(h.recorded_at)} <span className="tag">{h.source === 'purchase' ? 'Purchase' : 'Manual'}</span></div>
               <span>{money(h.price)} / {h.quantity ?? '—'}</span>
             </li>
           ))}

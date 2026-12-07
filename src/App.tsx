@@ -19,7 +19,7 @@ export default function App() {
     return () => subscription.unsubscribe()
   }, [])
 
-  if (!ready) return <div className="center">加载中…</div>
+  if (!ready) return <div className="center">Loading…</div>
   if (!session) return <Login />
 
   const me = session.user.email?.split('@')[0] ?? 'user'
@@ -29,7 +29,7 @@ export default function App() {
       <header className="topbar">
         <strong>🛒 Family Grocery</strong>
         <span className="muted">{me}</span>
-        <button className="ghost" onClick={() => supabase.auth.signOut()}>退出</button>
+        <button className="ghost" onClick={() => supabase.auth.signOut()}>Sign Out</button>
       </header>
       <main>
         <Routes>
@@ -42,9 +42,9 @@ export default function App() {
         </Routes>
       </main>
       <nav className="tabs">
-        <NavLink to="/" end>清单</NavLink>
-        <NavLink to="/history">购物记录</NavLink>
-        <NavLink to="/products">商品库</NavLink>
+        <NavLink to="/" end>Shopping List</NavLink>
+        <NavLink to="/history">Shopping History</NavLink>
+        <NavLink to="/products">Product Library</NavLink>
       </nav>
     </BrowserRouter>
   )

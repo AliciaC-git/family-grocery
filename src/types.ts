@@ -1,4 +1,4 @@
-export const CATEGORIES = ['蔬果', '肉类', '海鲜', '蛋奶', '主食', '调味料', '饮料', '零食', '日用品', '其他']
+export const CATEGORIES = ['Vegetables', 'Meat', 'Seafood', 'Eggs & Dairy', 'Grains', 'Condiments', 'Beverages', 'Snacks', 'Household', 'Other']
 
 export type ShoppingItem = {
   id: string; name: string; quantity: string | null; category: string | null

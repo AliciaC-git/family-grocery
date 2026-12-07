@@ -16,8 +16,8 @@ export default function History() {
 
   return (
     <>
-      <h2>购物记录</h2>
-      {trips.length === 0 && <p className="muted center">还没有购物记录</p>}
+      <h2>Shopping History</h2>
+      {trips.length === 0 && <p className="muted center">No shopping records available.</p>}
       <ul className="list">
         {trips.map(t => {
           const total = t.trip_items.reduce((s, i) => s + (i.price ?? 0), 0)
@@ -27,8 +27,8 @@ export default function History() {
               <Link to={`/history/${t.id}`} className="grow linkrow">
                 <strong>{fmtDate(t.trip_date)}</strong>
                 <div className="muted">
-                  {t.trip_items.length} 件 · 合计 {money(total)}
-                  {missing > 0 && <span className="warn"> · {missing} 件未填价格</span>}
+                  {t.trip_items.length} items · Total: {money(total)}
+                  {missing > 0 && <span className="warn"> · {missing} items without prices</span>}
                 </div>
               </Link>
               <span>›</span>

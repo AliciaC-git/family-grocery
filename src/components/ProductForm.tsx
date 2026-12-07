@@ -65,22 +65,22 @@ export default function ProductForm({ product, latest, onDone, onCancel }: Props
 
   return (
     <form className="card" onSubmit={submit}>
-      <h3>{product ? '编辑商品' : '添加商品'}</h3>
-      <input placeholder="商品名称" value={name} onChange={e => setName(e.target.value)} required />
+      <h3>{product ? 'Edit Product' : 'Add Product'}</h3>
+      <input placeholder="Product Name" value={name} onChange={e => setName(e.target.value)} required />
       <select value={category} onChange={e => setCategory(e.target.value)}>
-        <option value="">选择分类</option>
+        <option value="">Select Category</option>
         {CATEGORIES.map(c => <option key={c}>{c}</option>)}
       </select>
       <div className="row">
-        <input type="number" step="0.01" min="0" placeholder="价格 (RM)" value={price} onChange={e => setPrice(e.target.value)} />
-        <input placeholder="数量/规格（如 30s、1kg）" value={quantity} onChange={e => setQuantity(e.target.value)} />
+        <input type="number" step="0.01" min="0" placeholder="Price (RM)" value={price} onChange={e => setPrice(e.target.value)} />
+        <input placeholder="Quantity/Specifications (e.g., 30s, 1kg)" value={quantity} onChange={e => setQuantity(e.target.value)} />
       </div>
-      <textarea placeholder="备注（如 Grade A）" value={notes} onChange={e => setNotes(e.target.value)} />
+      <textarea placeholder="Notes (e.g., Grade A)" value={notes} onChange={e => setNotes(e.target.value)} />
       {preview && <img src={preview} className="thumb" alt="" />}
       <input type="file" accept="image/*" onChange={e => setFile(e.target.files?.[0] ?? null)} />
       <div className="row">
-        <button disabled={busy}>{busy ? '保存中…' : '保存'}</button>
-        <button type="button" className="ghost" onClick={onCancel}>取消</button>
+        <button disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
+        <button type="button" className="ghost" onClick={onCancel}>Cancel</button>
       </div>
     </form>
   )

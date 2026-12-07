@@ -32,12 +32,12 @@ export default function Products() {
   return (
     <>
       <div className="row between">
-        <h2>商品库</h2>
-        {!adding && <button onClick={() => setAdding(true)}>＋ 添加商品</button>}
+        <h2>Product Library</h2>
+        {!adding && <button onClick={() => setAdding(true)}>＋ Add Product</button>}
       </div>
       {adding && <ProductForm onDone={id => nav(`/products/${id}`)} onCancel={() => setAdding(false)} />}
       <Filters cat={cat} setCat={setCat} q={q} setQ={setQ} />
-      {shown.length === 0 && <p className="muted center">没有商品</p>}
+      {shown.length === 0 && <p className="muted center">No products available.</p>}
       <div className="grid">
         {shown.map(p => {
           const l = latest[p.id]

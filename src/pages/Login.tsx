@@ -11,7 +11,7 @@ export default function Login() {
     e.preventDefault()
     setBusy(true); setErr('')
     const { error } = await supabase.auth.signInWithPassword({ email, password })
-    if (error) setErr('登录失败：邮箱或密码不正确')
+    if (error) setErr('Login Failed: Invalid email or password')
     setBusy(false)
   }
 
@@ -19,10 +19,10 @@ export default function Login() {
     <div className="login">
       <form className="card" onSubmit={submit}>
         <h1>🛒 Family Grocery</h1>
-        <input type="email" placeholder="邮箱" value={email} onChange={e => setEmail(e.target.value)} required />
-        <input type="password" placeholder="密码" value={password} onChange={e => setPassword(e.target.value)} required />
+        <input type="email" placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} required />
+        <input type="password" placeholder="Password" value={password} onChange={e => setPassword(e.target.value)} required />
         {err && <p className="error">{err}</p>}
-        <button disabled={busy}>{busy ? '登录中…' : '登录'}</button>
+        <button disabled={busy}>{busy ? 'Logging in...' : 'Login'}</button>
       </form>
     </div>
   )
