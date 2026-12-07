@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../supabase'
 import { fmtDate, today, useRealtime } from '../lib'
 import { CATEGORIES, ShoppingItem, catMeta, catOrder } from '../types'
@@ -71,7 +71,9 @@ export default function ShoppingList({ me }: { me: string }) {
   const [moving, setMoving] = useState(false)
   const [date, setDate] = useState(today())
 
+  const pending = useRef(0) // in-flight local changes; skip reloads meanwhile so the UI doesn't flicker back
   const load = useCallback(async () => {
+    if (pending.current > 0) return
     const { data } = await supabase.from('shopping_items').select('*').order('created_at', { ascending: false })
     setItems((data as ShoppingItem[]) ?? [])
   }, [])
@@ -92,26 +94,51 @@ export default function ShoppingList({ me }: { me: string }) {
     setSheet(null)
   }
   async function toggle(it: ShoppingItem) {
-    await supabase.from('shopping_items').update({ checked: !it.checked }).eq('id', it.id)
+    const next = !it.checked
+    setItems(prev => prev.map(i => (i.id === it.id ? { ...i, checked: next } : i))) // instant
+    pending.current++
+    const { error } = await supabase.from('shopping_items').update({ checked: next }).eq('id', it.id)
+    pending.current--
+    if (error) {
+      setItems(prev => prev.map(i => (i.id === it.id ? { ...i, checked: it.checked } : i)))
+      alert(error.message)
+    }
+    load()
   }
   async function remove(id: string) {
-    if (confirm('Delete this item?')) await supabase.from('shopping_items').delete().eq('id', id)
+    if (!confirm('Delete this item?')) return
+    const backup = items
+    setItems(prev => prev.filter(i => i.id !== id)) // instant
+    pending.current++
+    const { error } = await supabase.from('shopping_items').delete().eq('id', id)
+    pending.current--
+    if (error) { setItems(backup); alert(error.message) }
+    load()
   }
 
   const checked = items.filter(i => i.checked)
 
   async function moveToHistory() {
     if (!checked.length || !date) return
-    const { data: trip, error } = await supabase.from('trips').insert({ trip_date: date }).select('id').single()
-    if (error) return alert(error.message)
+    // Reuse the trip for this date if one already exists, so the same day stays in one record
+    const { data: existing, error: e0 } = await supabase.from('trips').select('id').eq('trip_date', date)
+      .order('created_at').limit(1)
+    if (e0) return alert(e0.message)
+    let tripId = existing?.[0]?.id as string | undefined
+    if (!tripId) {
+      const { data: trip, error } = await supabase.from('trips').insert({ trip_date: date }).select('id').single()
+      if (error) return alert(error.message)
+      tripId = trip.id as string
+    }
     const rows = checked.map(i => ({
-      trip_id: trip.id, name: i.name, category: i.category,
+      trip_id: tripId, name: i.name, category: i.category,
       quantity: i.quantity, notes: i.notes, added_by: i.added_by,
     }))
     const { error: e2 } = await supabase.from('trip_items').insert(rows)
     if (e2) return alert(e2.message)
     await supabase.from('shopping_items').delete().in('id', checked.map(i => i.id))
     setMoving(false)
+    load()
   }
 
   const shown = items.filter(i => (!cat || i.category === cat) && i.name.toLowerCase().includes(q.toLowerCase()))
@@ -190,7 +217,10 @@ export default function ShoppingList({ me }: { me: string }) {
       {moving && (
         <Sheet title="Done shopping?" onClose={() => setMoving(false)}>
           <form className="form" onSubmit={e => { e.preventDefault(); moveToHistory() }}>
-            <p className="muted">Move {checked.length} purchased {checked.length === 1 ? 'item' : 'items'} to Shopping History.</p>
+            <p className="muted">Move these {checked.length} purchased {checked.length === 1 ? 'item' : 'items'} to Shopping History:</p>
+            <ul className="buylist">
+              {checked.map(i => <li key={i.id}>{catMeta(i.category).emoji} {i.name}</li>)}
+            </ul>
             <label className="field"><span>Shopping date</span>
               <input type="date" value={date} onChange={e => setDate(e.target.value)} required />
             </label>
