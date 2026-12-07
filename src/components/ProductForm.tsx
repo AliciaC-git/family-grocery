@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { supabase } from '../supabase'
 import { today, imageUrl } from '../lib'
-import { CATEGORIES, PricePoint, Product } from '../types'
+import { CATEGORIES, PricePoint, Product, catMeta } from '../types'
 
 type Props = {
   product?: Product
@@ -61,26 +61,40 @@ export default function ProductForm({ product, latest, onDone, onCancel }: Props
     }
   }
 
-  const preview = file ? URL.createObjectURL(file) : imageUrl(product?.image_path ?? null)
+  const preview = useMemo(
+    () => (file ? URL.createObjectURL(file) : imageUrl(product?.image_path ?? null)),
+    [file, product?.image_path]
+  )
 
   return (
-    <form className="card" onSubmit={submit}>
-      <h3>{product ? 'Edit Product' : 'Add Product'}</h3>
-      <input placeholder="Product Name" value={name} onChange={e => setName(e.target.value)} required />
-      <select value={category} onChange={e => setCategory(e.target.value)}>
-        <option value="">Select Category</option>
-        {CATEGORIES.map(c => <option key={c}>{c}</option>)}
-      </select>
-      <div className="row">
-        <input type="number" step="0.01" min="0" placeholder="Price (RM)" value={price} onChange={e => setPrice(e.target.value)} />
-        <input placeholder="Quantity/Specifications (e.g., 30s, 1kg)" value={quantity} onChange={e => setQuantity(e.target.value)} />
+    <form className="form" onSubmit={submit}>
+      <label className="upload">
+        {preview ? <img src={preview} alt="" /> : <span>📷<br />Add a photo</span>}
+        <input type="file" accept="image/*" hidden onChange={e => setFile(e.target.files?.[0] ?? null)} />
+      </label>
+      <label className="field"><span>Product name</span>
+        <input placeholder="e.g. Eggs" value={name} onChange={e => setName(e.target.value)} required />
+      </label>
+      <label className="field"><span>Category</span>
+        <select value={category} onChange={e => setCategory(e.target.value)}>
+          <option value="">Select category</option>
+          {CATEGORIES.map(c => <option key={c} value={c}>{catMeta(c).emoji} {c}</option>)}
+        </select>
+      </label>
+      <div className="two">
+        <label className="field"><span>Price (RM)</span>
+          <input type="number" inputMode="decimal" step="0.01" min="0" placeholder="0.00" value={price} onChange={e => setPrice(e.target.value)} />
+        </label>
+        <label className="field"><span>Per quantity</span>
+          <input placeholder="e.g. 30s, 1kg" value={quantity} onChange={e => setQuantity(e.target.value)} />
+        </label>
       </div>
-      <textarea placeholder="Notes (e.g., Grade A)" value={notes} onChange={e => setNotes(e.target.value)} />
-      {preview && <img src={preview} className="thumb" alt="" />}
-      <input type="file" accept="image/*" onChange={e => setFile(e.target.files?.[0] ?? null)} />
-      <div className="row">
-        <button disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
-        <button type="button" className="ghost" onClick={onCancel}>Cancel</button>
+      <label className="field"><span>Notes</span>
+        <textarea placeholder="e.g. Grade A" value={notes} onChange={e => setNotes(e.target.value)} />
+      </label>
+      <div className="two">
+        <button type="button" className="btn ghost" onClick={onCancel}>Cancel</button>
+        <button className="btn" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
       </div>
     </form>
   )

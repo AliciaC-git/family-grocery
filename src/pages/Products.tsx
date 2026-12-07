@@ -2,13 +2,16 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../supabase'
 import { imageUrl, money, useRealtime } from '../lib'
-import { PricePoint, Product } from '../types'
+import { PricePoint, Product, catMeta } from '../types'
 import Filters from '../components/Filters'
 import ProductForm from '../components/ProductForm'
+import Sheet from '../components/Sheet'
+import { IconPlus } from '../components/Icons'
 
 export default function Products() {
   const nav = useNavigate()
   const [products, setProducts] = useState<Product[]>([])
+  const [loaded, setLoaded] = useState(false)
   const [latest, setLatest] = useState<Record<string, PricePoint>>({})
   const [cat, setCat] = useState('')
   const [q, setQ] = useState('')
@@ -20,7 +23,7 @@ export default function Products() {
       .order('recorded_at', { ascending: false }).order('created_at', { ascending: false })
     const map: Record<string, PricePoint> = {}
     ;((h as PricePoint[]) ?? []).forEach(r => { if (!map[r.product_id]) map[r.product_id] = r })
-    setProducts((p as Product[]) ?? []); setLatest(map)
+    setProducts((p as Product[]) ?? []); setLatest(map); setLoaded(true)
   }
   useEffect(() => { load() }, [])
   useRealtime('products', load)
@@ -31,28 +34,41 @@ export default function Products() {
 
   return (
     <>
-      <div className="row between">
-        <h2>Product Library</h2>
-        {!adding && <button onClick={() => setAdding(true)}>＋ Add Product</button>}
+      <div className="pagehead">
+        <div>
+          <h1>Product library</h1>
+          <p className="sub">{products.length} {products.length === 1 ? 'product' : 'products'} with latest prices</p>
+        </div>
+        <button className="btn" onClick={() => setAdding(true)}><IconPlus size={18} /> <span className="hide-sm">Add product</span><span className="show-sm">Add</span></button>
       </div>
-      {adding && <ProductForm onDone={id => nav(`/products/${id}`)} onCancel={() => setAdding(false)} />}
+
       <Filters cat={cat} setCat={setCat} q={q} setQ={setQ} />
-      {shown.length === 0 && <p className="muted center">No products available.</p>}
-      <div className="grid">
+
+      {loaded && shown.length === 0 && (
+        <div className="empty"><div>📦</div><strong>No products found</strong><p>Add one, or fill in a price from Shopping History.</p></div>
+      )}
+      <div className="pgrid">
         {shown.map(p => {
           const l = latest[p.id]
           const img = imageUrl(p.image_path)
+          const m = catMeta(p.category)
           return (
             <Link key={p.id} to={`/products/${p.id}`} className="pcard">
-              {img ? <img src={img} alt="" /> : <div className="noimg">📦</div>}
-              <strong>{p.name}</strong>
-              <span className="muted small">{p.category}</span>
+              {img ? <img className="pimg" src={img} alt="" loading="lazy" /> : <div className={`pimg t${m.tint}`}>{m.emoji}</div>}
+              <strong className="pname">{p.name}</strong>
+              <span className={`chipsm t${m.tint}`}>{m.emoji} {m.name}</span>
               <span className="price">{money(l?.price)}</span>
-              <span className="muted small">{l?.quantity ?? p.quantity ?? ''}</span>
+              <span className="note">{l?.quantity || p.quantity ? `per ${l?.quantity ?? p.quantity}` : ''}</span>
             </Link>
           )
         })}
       </div>
+
+      {adding && (
+        <Sheet title="Add product" onClose={() => setAdding(false)}>
+          <ProductForm onDone={id => nav(`/products/${id}`)} onCancel={() => setAdding(false)} />
+        </Sheet>
+      )}
     </>
   )
 }

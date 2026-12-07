@@ -17,3 +17,19 @@ export type PricePoint = {
   id: string; product_id: string; price: number; quantity: string | null
   recorded_at: string; source: string; created_at: string
 }
+
+const EMOJI: Record<string, string> = {
+  Vegetables: '🥬', Meat: '🥩', Seafood: '🦐', 'Eggs & Dairy': '🥚', Grains: '🍚',
+  Condiments: '🧂', Beverages: '🧋', Snacks: '🍪', Household: '🧻', Other: '🛍️',
+}
+
+/** Emoji + colour tint (0-4) for a category. Unknown categories fall back to "Other". */
+export function catMeta(c?: string | null) {
+  const name = c || 'Other'
+  const i = Math.max(0, CATEGORIES.indexOf(name))
+  return { name, emoji: EMOJI[name] ?? '🛍️', tint: i % 5 }
+}
+export const catOrder = (name: string) => {
+  const i = CATEGORIES.indexOf(name)
+  return i < 0 ? 99 : i
+}

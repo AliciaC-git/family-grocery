@@ -1,33 +1,65 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../supabase'
 import { fmtDate, today, useRealtime } from '../lib'
-import { CATEGORIES, ShoppingItem } from '../types'
+import { CATEGORIES, ShoppingItem, catMeta, catOrder } from '../types'
 import Filters from '../components/Filters'
+import Sheet from '../components/Sheet'
+import { IconCheck, IconEdit, IconPlus, IconTrash } from '../components/Icons'
 
 type Draft = { name: string; quantity: string; category: string; notes: string }
 const empty: Draft = { name: '', quantity: '', category: '', notes: '' }
 
-function ItemForm({ initial, onSave, onCancel }: {
-  initial: Draft; onSave: (d: Draft) => Promise<void>; onCancel?: () => void
+function ItemForm({ initial, editing, onSave, onCancel }: {
+  initial: Draft; editing: boolean; onSave: (d: Draft) => Promise<void>; onCancel: () => void
 }) {
   const [d, setD] = useState<Draft>(initial)
   const set = (k: keyof Draft) => (e: React.ChangeEvent<any>) => setD({ ...d, [k]: e.target.value })
   return (
-    <form className="card" onSubmit={async e => { e.preventDefault(); await onSave(d); if (!onCancel) setD(empty) }}>
-      <input placeholder="Product Name" value={d.name} onChange={set('name')} required />
-      <div className="row">
-        <input placeholder="Quantity" value={d.quantity} onChange={set('quantity')} />
-        <select value={d.category} onChange={set('category')}>
-          <option value="">Category</option>
-          {CATEGORIES.map(c => <option key={c}>{c}</option>)}
-        </select>
+    <form className="form" onSubmit={async e => { e.preventDefault(); await onSave(d) }}>
+      <label className="field"><span>Product name</span>
+        <input placeholder="e.g. Eggs" value={d.name} onChange={set('name')} required autoFocus />
+      </label>
+      <div className="two">
+        <label className="field"><span>Quantity</span>
+          <input placeholder="e.g. 2, 1kg" value={d.quantity} onChange={set('quantity')} />
+        </label>
+        <label className="field"><span>Category</span>
+          <select value={d.category} onChange={set('category')}>
+            <option value="">Select</option>
+            {CATEGORIES.map(c => <option key={c} value={c}>{catMeta(c).emoji} {c}</option>)}
+          </select>
+        </label>
       </div>
-      <input placeholder="Notes" value={d.notes} onChange={set('notes')} />
-      <div className="row">
-        <button>{onCancel ? 'Save' : 'Add'}</button>
-        {onCancel && <button type="button" className="ghost" onClick={onCancel}>Cancel</button>}
+      <label className="field"><span>Notes</span>
+        <input placeholder="e.g. Grade A, the big pack" value={d.notes} onChange={set('notes')} />
+      </label>
+      <div className="two">
+        <button type="button" className="btn ghost" onClick={onCancel}>Cancel</button>
+        <button className="btn">{editing ? 'Save' : 'Add to list'}</button>
       </div>
     </form>
+  )
+}
+
+function ItemRow({ it, onToggle, onEdit, onRemove }: {
+  it: ShoppingItem; onToggle: () => void; onEdit: () => void; onRemove: () => void
+}) {
+  return (
+    <li className={'item' + (it.checked ? ' done' : '')}>
+      <button className="check" aria-pressed={it.checked} aria-label={it.checked ? 'Uncheck' : 'Check'} onClick={onToggle}>
+        <IconCheck size={16} />
+      </button>
+      <div className="grow">
+        <div className="itemname">
+          <span className="nm">{it.name}</span>
+          {it.quantity && <span className="qty">{/^\d+$/.test(it.quantity.trim()) ? `×${it.quantity.trim()}` : it.quantity}</span>}
+        </div>
+        {it.notes && <div className="note">{it.notes}</div>}
+        <div className="meta">Added by {it.added_by ?? 'someone'} on {fmtDate(it.created_at)}</div>
+      </div>
+      <button className="icon" onClick={onEdit} aria-label="Edit"><IconEdit size={18} /></button>
+      <button className="icon danger" onClick={onRemove} aria-label="Delete"><IconTrash size={18} /></button>
+    </li>
   )
 }
 
@@ -35,7 +67,9 @@ export default function ShoppingList({ me }: { me: string }) {
   const [items, setItems] = useState<ShoppingItem[]>([])
   const [cat, setCat] = useState('')
   const [q, setQ] = useState('')
-  const [editing, setEditing] = useState<string | null>(null)
+  const [sheet, setSheet] = useState<null | { item?: ShoppingItem }>(null)
+  const [moving, setMoving] = useState(false)
+  const [date, setDate] = useState(today())
 
   const load = useCallback(async () => {
     const { data } = await supabase.from('shopping_items').select('*').order('created_at', { ascending: false })
@@ -49,27 +83,25 @@ export default function ShoppingList({ me }: { me: string }) {
     category: d.category || null, notes: d.notes.trim() || null,
   })
 
-  async function add(d: Draft) {
-    const { error } = await supabase.from('shopping_items').insert({ ...toFields(d), added_by: me })
-    if (error) alert(error.message)
-  }
-  async function update(id: string, d: Draft) {
-    const { error } = await supabase.from('shopping_items').update(toFields(d)).eq('id', id)
-    if (error) alert(error.message)
-    setEditing(null)
+  async function save(d: Draft) {
+    const item = sheet?.item
+    const { error } = item
+      ? await supabase.from('shopping_items').update(toFields(d)).eq('id', item.id)
+      : await supabase.from('shopping_items').insert({ ...toFields(d), added_by: me })
+    if (error) return alert(error.message)
+    setSheet(null)
   }
   async function toggle(it: ShoppingItem) {
     await supabase.from('shopping_items').update({ checked: !it.checked }).eq('id', it.id)
   }
   async function remove(id: string) {
-    if (confirm('Delete this product?')) await supabase.from('shopping_items').delete().eq('id', id)
+    if (confirm('Delete this item?')) await supabase.from('shopping_items').delete().eq('id', id)
   }
 
+  const checked = items.filter(i => i.checked)
+
   async function moveToHistory() {
-    const checked = items.filter(i => i.checked)
-    if (!checked.length) return
-    const date = prompt(`Move ${checked.length} purchased items to shopping history.\nShopping date (YYYY-MM-DD): `, today())
-    if (!date) return
+    if (!checked.length || !date) return
     const { data: trip, error } = await supabase.from('trips').insert({ trip_date: date }).select('id').single()
     if (error) return alert(error.message)
     const rows = checked.map(i => ({
@@ -79,41 +111,96 @@ export default function ShoppingList({ me }: { me: string }) {
     const { error: e2 } = await supabase.from('trip_items').insert(rows)
     if (e2) return alert(e2.message)
     await supabase.from('shopping_items').delete().in('id', checked.map(i => i.id))
+    setMoving(false)
   }
 
-  const shown = items
-    .filter(i => (!cat || i.category === cat) && i.name.toLowerCase().includes(q.toLowerCase()))
-    .sort((a, b) => Number(a.checked) - Number(b.checked))
-  const checkedCount = items.filter(i => i.checked).length
+  const shown = items.filter(i => (!cat || i.category === cat) && i.name.toLowerCase().includes(q.toLowerCase()))
+  const todo = shown.filter(i => !i.checked)
+  const basket = shown.filter(i => i.checked)
+  const groups = Object.entries(
+    todo.reduce<Record<string, ShoppingItem[]>>((m, i) => {
+      const k = catMeta(i.category).name
+      ;(m[k] = m[k] || []).push(i)
+      return m
+    }, {})
+  ).sort((a, b) => catOrder(a[0]) - catOrder(b[0]))
+
+  const toBuy = items.length - checked.length
+  const pct = items.length ? Math.round((checked.length / items.length) * 100) : 0
+  const rowProps = (it: ShoppingItem) => ({
+    it, onToggle: () => toggle(it), onEdit: () => setSheet({ item: it }), onRemove: () => remove(it.id),
+  })
 
   return (
     <>
-      <ItemForm initial={empty} onSave={add} />
+      <div className="pagehead">
+        <div>
+          <h1>Shopping list</h1>
+          <p className="sub">
+            {items.length === 0 ? 'Nothing here yet' : `${toBuy} to buy${checked.length ? `, ${checked.length} in the basket` : ''}`}
+          </p>
+        </div>
+        <button className="btn desk-only" onClick={() => setSheet({})}><IconPlus size={18} /> Add item</button>
+      </div>
+      {items.length > 0 && <div className="progress" aria-label={`${pct}% done`}><i style={{ width: `${pct}%` }} /></div>}
+
       <Filters cat={cat} setCat={setCat} q={q} setQ={setQ} />
-      {checkedCount > 0 && (
-        <button className="full" onClick={moveToHistory}>✅ Move checked items to shopping history</button>
+
+      {items.length === 0 && (
+        <div className="empty"><div>🧺</div><strong>Your basket is empty</strong><p>Tap the ＋ button to add the first thing.</p></div>
       )}
-      {shown.length === 0 && <p className="muted center">The list is empty</p>}
-      <ul className="list">
-        {shown.map(it => editing === it.id ? (
-          <li key={it.id}>
-            <ItemForm
-              initial={{ name: it.name, quantity: it.quantity ?? '', category: it.category ?? '', notes: it.notes ?? '' }}
-              onSave={d => update(it.id, d)} onCancel={() => setEditing(null)} />
-          </li>
-        ) : (
-          <li key={it.id} className={it.checked ? 'done' : ''}>
-            <input type="checkbox" checked={it.checked} onChange={() => toggle(it)} />
-            <div className="grow">
-              <div><strong>{it.name}</strong> {it.quantity && <span className="tag">×{it.quantity}</span>} {it.category && <span className="tag">{it.category}</span>}</div>
-              {it.notes && <div className="muted">{it.notes}</div>}
-              <div className="muted small">{it.added_by} · {fmtDate(it.created_at)}</div>
+      {items.length > 0 && shown.length === 0 && (
+        <div className="empty"><div>🔍</div><strong>Nothing matches</strong><p>Try another word or category.</p></div>
+      )}
+
+      {groups.map(([name, list]) => {
+        const m = catMeta(name)
+        return (
+          <section key={name}>
+            <h2 className="grouphead"><span className={`emo t${m.tint}`}>{m.emoji}</span>{name}<span className="count">{list.length}</span></h2>
+            <ul className="items">{list.map(it => <ItemRow key={it.id} {...rowProps(it)} />)}</ul>
+          </section>
+        )
+      })}
+
+      {basket.length > 0 && (
+        <section>
+          <h2 className="grouphead"><span className="emo t1">🧺</span>In the basket<span className="count">{basket.length}</span></h2>
+          <ul className="items">{basket.map(it => <ItemRow key={it.id} {...rowProps(it)} />)}</ul>
+        </section>
+      )}
+
+      {checked.length > 0 && (
+        <div className="basketbar">
+          <span>🧺 {checked.length} in the basket</span>
+          <button className="btn" onClick={() => { setDate(today()); setMoving(true) }}>Move to history</button>
+        </div>
+      )}
+      <button className={'fab' + (checked.length ? ' up' : '')} onClick={() => setSheet({})} aria-label="Add item"><IconPlus size={28} /></button>
+
+      {sheet && (
+        <Sheet title={sheet.item ? 'Edit item' : 'Add item'} onClose={() => setSheet(null)}>
+          <ItemForm editing={!!sheet.item} onCancel={() => setSheet(null)} onSave={save}
+            initial={sheet.item
+              ? { name: sheet.item.name, quantity: sheet.item.quantity ?? '', category: sheet.item.category ?? '', notes: sheet.item.notes ?? '' }
+              : empty} />
+        </Sheet>
+      )}
+
+      {moving && (
+        <Sheet title="Done shopping?" onClose={() => setMoving(false)}>
+          <form className="form" onSubmit={e => { e.preventDefault(); moveToHistory() }}>
+            <p className="muted">Move {checked.length} purchased {checked.length === 1 ? 'item' : 'items'} to Shopping History.</p>
+            <label className="field"><span>Shopping date</span>
+              <input type="date" value={date} onChange={e => setDate(e.target.value)} required />
+            </label>
+            <div className="two">
+              <button type="button" className="btn ghost" onClick={() => setMoving(false)}>Cancel</button>
+              <button className="btn">Move items</button>
             </div>
-            <button className="ghost" onClick={() => setEditing(it.id)}>Edit</button>
-            <button className="ghost danger" onClick={() => remove(it.id)}>Delete</button>
-          </li>
-        ))}
-      </ul>
+          </form>
+        </Sheet>
+      )}
     </>
   )
 }

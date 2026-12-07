@@ -2,9 +2,11 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../supabase'
 import { fmtDate, imageUrl, money } from '../lib'
-import { PricePoint, Product } from '../types'
+import { PricePoint, Product, catMeta } from '../types'
 import ProductForm from '../components/ProductForm'
 import PriceChart from '../components/PriceChart'
+import Sheet from '../components/Sheet'
+import { IconBack, IconEdit, IconTrash } from '../components/Icons'
 
 export default function ProductDetail() {
   const { id } = useParams()
@@ -33,44 +35,56 @@ export default function ProductDetail() {
   const maxP = history.length ? history.reduce((a, b) => (b.price > a.price ? b : a)) : null
   const minP = history.length ? history.reduce((a, b) => (b.price < a.price ? b : a)) : null
   const img = imageUrl(product.image_path)
-
-  if (editing)
-    return <ProductForm product={product} latest={latest} onCancel={() => setEditing(false)}
-      onDone={() => { setEditing(false); load() }} />
+  const m = catMeta(product.category)
 
   return (
     <>
-      <Link to="/products">‹ Back</Link>
-      <div className="card">
-        {img && <img src={img} className="hero" alt="" />}
-        <h2>{product.name}</h2>
-        <div className="muted">{product.category}</div>
-        <div className="price big">{money(latest?.price)} <span className="muted small">/ {latest?.quantity ?? product.quantity ?? '—'}</span></div>
-        {product.notes && <p>{product.notes}</p>}
-        <div className="row">
-          <button onClick={() => setEditing(true)}>Edit</button>
-          <button className="ghost danger" onClick={remove}>Delete</button>
+      <Link to="/products" className="back"><IconBack size={18} /> Products</Link>
+      <div className="detail">
+        <div className="card">
+          {img ? <img src={img} className="hero" alt="" /> : <div className={`hero ph t${m.tint}`}>{m.emoji}</div>}
+          <h1 className="dname">{product.name}</h1>
+          <span className={`chipsm t${m.tint}`}>{m.emoji} {m.name}</span>
+          <div className="bigprice">
+            {money(latest?.price)}
+            <small>per {latest?.quantity ?? product.quantity ?? '—'}</small>
+          </div>
+          {product.notes && <p className="notebox">{product.notes}</p>}
+          <div className="two">
+            <button className="btn" onClick={() => setEditing(true)}><IconEdit size={18} /> Edit</button>
+            <button className="btn ghost danger" onClick={remove}><IconTrash size={18} /> Delete</button>
+          </div>
+        </div>
+
+        <div className="card">
+          <h2 className="cardtitle">Price trend</h2>
+          <PriceChart points={history.map(h => ({ date: h.recorded_at, price: Number(h.price) }))} />
+          {maxP && minP && (
+            <div className="stats">
+              <div className="stat hi"><span>Highest price</span><strong>{money(maxP.price)}</strong><em>{fmtDate(maxP.recorded_at)}</em></div>
+              <div className="stat lo"><span>Lowest price</span><strong>{money(minP.price)}</strong><em>{fmtDate(minP.recorded_at)}</em></div>
+            </div>
+          )}
+          <h3 className="cardsub">Price records</h3>
+          <ul className="records">
+            {[...history].reverse().map(h => (
+              <li key={h.id}>
+                <span className="grow">{fmtDate(h.recorded_at)}</span>
+                <span className={'pill ' + (h.source === 'purchase' ? 'ok' : 'soft')}>{h.source === 'purchase' ? 'Purchase' : 'Manual'}</span>
+                <strong>{money(h.price)}</strong>
+                <span className="note">/ {h.quantity ?? '—'}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
 
-      <div className="card">
-        <h3>Price History</h3>
-        <PriceChart points={history.map(h => ({ date: h.recorded_at, price: Number(h.price) }))} />
-        {maxP && minP && (
-          <div className="row">
-            <div className="stat"><span className="muted small">Highest Price</span><strong>{money(maxP.price)}</strong><span className="muted small">{fmtDate(maxP.recorded_at)}</span></div>
-            <div className="stat"><span className="muted small">Lowest Price</span><strong>{money(minP.price)}</strong><span className="muted small">{fmtDate(minP.recorded_at)}</span></div>
-          </div>
-        )}
-        <ul className="list">
-          {[...history].reverse().map(h => (
-            <li key={h.id}>
-              <div className="grow">{fmtDate(h.recorded_at)} <span className="tag">{h.source === 'purchase' ? 'Purchase' : 'Manual'}</span></div>
-              <span>{money(h.price)} / {h.quantity ?? '—'}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
+      {editing && (
+        <Sheet title="Edit product" onClose={() => setEditing(false)}>
+          <ProductForm product={product} latest={latest} onCancel={() => setEditing(false)}
+            onDone={() => { setEditing(false); load() }} />
+        </Sheet>
+      )}
     </>
   )
 }
