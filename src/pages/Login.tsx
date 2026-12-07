@@ -11,7 +11,7 @@ export default function Login() {
     e.preventDefault()
     setBusy(true); setErr('')
     const { error } = await supabase.auth.signInWithPassword({ email, password })
-    if (error) setErr('Login Failed: Invalid email or password')
+    if (error) setErr('Login Failed: ${error.message}')
     setBusy(false)
   }
 
